@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Gullpen — Daily MLB box scores in your inbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600;700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --ink: #1A1A1A;
+    --ink-soft: #3a342c;
+    --ink-fade: #6a5f4e;
+    --paper: #F5F0E8;
+    --paper-dark: #E8E0D0;
+    --paper-stain: #ECE3D0;
+    --navy: #1A3D6E;
+    --amber: #C8860A;
+    --rule: #1A1A1A;
+    --rule-soft: rgba(26,26,26,0.35);
+    --serif-display: "Playfair Display", "Libre Baskerville", Georgia, serif;
+    --serif-body: "Libre Baskerville", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    --frak: "UnifrakturMaguntia", "Playfair Display", serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif-body);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Newsprint paper texture */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(120,90,40,0.05), transparent 35%),
+      radial-gradient(circle at 78% 62%, rgba(80,60,30,0.06), transparent 40%),
+      radial-gradient(circle at 50% 90%, rgba(120,90,40,0.04), transparent 45%);
+    mix-blend-mode: multiply;
+    z-index: 0;
+  }
+  body::after {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.03  0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.45'/></svg>");
+    opacity: 0.5;
+    mix-blend-mode: multiply;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 28px 36px 60px;
+  }
+
+  /* ---------- TYPE ---------- */
+  .sc { font-variant-caps: all-small-caps; letter-spacing: 0.08em; }
+  .mono { font-family: var(--mono); }
+  .serif-display { font-family: var(--serif-display); }
+
+  h1, h2, h3, h4 { font-family: var(--serif-display); font-weight: 900; margin: 0; line-height: 1.05; }
+
+  /* Rules */
+  .rule { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+  .rule-thick { border: 0; border-top: 3px solid var(--rule); margin: 0; }
+  .rule-double { border: 0; border-top: 3px double var(--rule); margin: 0; }
+  .rule-hair { border: 0; border-top: 1px solid var(--rule-soft); margin: 0; }
+
+  /* ---------- MASTHEAD ---------- */
+  .masthead-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--serif-body);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .masthead-top .left, .masthead-top .right { display: flex; gap: 18px; }
+  .masthead-top span { text-transform: uppercase; }
+
+  .masthead {
+    padding: 14px 0 8px;
+    text-align: center;
+    position: relative;
+  }
+  .masthead .vol {
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .masthead h1 {
+    font-size: clamp(80px, 13vw, 188px);
+    letter-spacing: -0.02em;
+    line-height: 0.9;
+    margin: 0;
+  }
+  .masthead .tagline {
+    font-family: var(--serif-display);
+    font-style: italic;
+    font-size: clamp(18px, 2.2vw, 26px);
+    margin: 12px 0 6px;
+    color: var(--ink-soft);
+  }
+  .masthead .datestamp {
+    margin-top: 10px;
+    display: inline-flex; align-items: center; gap: 18px;
+    font-family: var(--serif-body);
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .masthead .datestamp .dot { width: 4px; height: 4px; background: var(--ink); border-radius: 50%; }
+
+  .gull {
+    display: inline-block;
+    width: 1.1em; height: 1.1em;
+    vertical-align: -0.15em;
+  }
+  .gull svg { width: 100%; height: 100%; display: block; }
+
+  .mascot-wrap {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    width: 130px;
+    text-align: center;
+    color: var(--ink-soft);
+  }
+  .mascot-wrap.left { left: 8px; right: auto; }
+  .mascot-wrap .frame {
+    border: 1px solid var(--ink);
+    padding: 10px 8px 6px;
+    background: var(--paper-stain);
+  }
+  .mascot-wrap .frame .pic {
+    aspect-ratio: 1/1;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 2px, rgba(26,26,26,0.06) 2px 3px),
+      var(--paper-dark);
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ink);
+  }
+  .mascot-wrap .frame .pic svg { width: 70%; height: 70%; }
+  .mascot-wrap .caption {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 6px;
+    color: var(--ink-fade);
+  }
+
+  /* ---------- SECTION HEADERS ---------- */
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 32px 0 10px;
+    gap: 16px;
+  }
+  .section-head .kicker {
+    font-family: var(--serif-body);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    color: var(--ink-fade);
+  }
+  .section-head h2 {
+    font-size: clamp(36px, 4.6vw, 64px);
+    letter-spacing: -0.01em;
+  }
+  .section-head .byline {
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-soft);
+    text-align: right;
+    min-width: 200px;
+  }
+
+  /* ---------- THE PITCH ---------- */
+  .pitch {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr 1px 1fr;
+    gap: 22px;
+    align-items: start;
+    padding-top: 12px;
+  }
+  .pitch .col-rule { background: var(--ink); width: 1px; align-self: stretch; }
+  .pitch .col p { margin: 0 0 12px; }
+  .pitch .col p.dropcap::first-letter {
+    font-family: var(--serif-display);
+    font-weight: 900;
+    font-size: 4.6em;
+    float: left;
+    line-height: 0.85;
+    padding: 6px 8px 0 0;
+    color: var(--ink);
+  }
+  .pitch .col h3 {
+    font-size: 22px;
+    margin-bottom: 6px;
+    line-height: 1.1;
+  }
+  .pitch .col h3 + .deck {
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  /* mock box-score clipping */
+  .clipping {
+    border: 1px solid var(--ink);
+    background: var(--paper-stain);
+    padding: 10px 12px 12px;
+    margin: 6px 0 14px;
+    transform: rotate(-0.6deg);
+    box-shadow: 1px 1px 0 rgba(26,26,26,0.08);
+  }
+  .clipping .clip-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--rule-soft);
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+  }
+  .clipping table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  .clipping th, .clipping td { padding: 2px 4px; text-align: right; }
+  .clipping th:first-child, .clipping td:first-child { text-align: left; font-weight: 700; }
+  .clipping thead th { font-weight: 600; border-bottom: 1px solid var(--ink); font-size: 10px; }
+  .clipping tfoot td { border-top: 1px solid var(--rule-soft); padding-top: 4px; font-style: italic; font-size: 10px; color: var(--ink-soft); text-align: left; }
+
+  /* ---------- EDITIONS ---------- */
+  .editions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+    border-top: 3px double var(--ink);
+    border-bottom: 3px double var(--ink);
+  }
+  .edition {
+    padding: 22px 26px 26px;
+    position: relative;
+  }
+  .edition + .edition { border-left: 1px solid var(--ink); }
+  .edition .ed-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-fade);
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .edition h3 {
+    font-size: 44px;
+    line-height: 1;
+    margin-bottom: 4px;
+    letter-spacing: -0.01em;
+  }
+  .edition .ed-deck {
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-soft);
+    margin: 6px 0 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .edition .preview { background: var(--paper-stain); border: 1px solid var(--ink); padding: 12px 14px; margin-bottom: 14px; min-height: 220px; }
+  .edition ul.feats { margin: 0; padding: 0; list-style: none; }
+  .edition ul.feats li { padding: 6px 0; border-bottom: 1px solid var(--rule-soft); display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+  .edition ul.feats li:last-child { border-bottom: 0; }
+  .edition ul.feats li .marker { font-family: var(--mono); color: var(--navy); font-weight: 700; font-size: 11px; min-width: 18px; }
+
+  /* Newspaper edition preview */
+  .standings { font-family: var(--mono); font-size: 11px; }
+  .standings .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; padding: 2px 0; border-bottom: 1px dotted var(--rule-soft); }
+  .standings .row.head { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-fade); border-bottom: 1px solid var(--ink); }
+  .standings .row .team { text-align: left; font-weight: 700; }
+  .standings .row .num { text-align: right; }
+
+  /* Digest edition preview */
+  .digest-preview h4 { font-family: var(--serif-display); font-size: 18px; line-height: 1.15; margin-bottom: 4px; }
+  .digest-preview .deck { font-style: italic; color: var(--ink-soft); font-size: 12px; margin-bottom: 8px; }
+  .digest-preview p { font-size: 13px; line-height: 1.5; margin: 0 0 8px; }
+  .digest-preview .byline { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-fade); }
+
+  /* ---------- PRICING (Classified ads) ---------- */
+  .classifieds {
+    border: 1px solid var(--ink);
+    margin-top: 18px;
+    background: var(--paper);
+  }
+  .classifieds .classified-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 12px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .classifieds .grid3 { display: grid; grid-template-columns: 1fr 1px 1fr 1px 1fr; }
+  .classifieds .v-rule { background: var(--ink); }
+  .ad {
+    padding: 22px 22px 20px;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+  .ad .price-block { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 4px; }
+  .ad .price { font-family: var(--serif-display); font-size: 56px; font-weight: 900; line-height: 1; }
+  .ad .per { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-fade); }
+  .ad .tier-name { font-family: var(--serif-display); font-weight: 900; font-size: 26px; line-height: 1; }
+  .ad .tier-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-fade); margin-bottom: 2px; }
+  .ad ul { list-style: none; padding: 0; margin: 14px 0 18px; }
+  .ad ul li { font-size: 13.5px; padding: 4px 0; border-bottom: 1px dotted var(--rule-soft); display: flex; gap: 8px; align-items: baseline; }
+  .ad ul li::before { content: "▪"; color: var(--navy); font-size: 10px; }
+  .ad ul li.muted { color: var(--ink-fade); text-decoration: line-through; }
+  .ad ul li.muted::before { color: var(--ink-fade); }
+  .ad .pick {
+    position: absolute; top: 14px; right: 14px;
+    transform: rotate(8deg);
+    border: 2px solid var(--amber);
+    color: var(--amber);
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    background: var(--paper);
+  }
+  .ad .pick.navy { border-color: var(--navy); color: var(--navy); }
+
+  /* ---------- STAMP BUTTON ---------- */
+  .stamp-btn {
+    appearance: none; cursor: pointer;
+    border: 3px solid var(--navy);
+    background: transparent;
+    color: var(--navy);
+    font-family: var(--serif-display);
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    padding: 12px 22px;
+    transform: rotate(-1.5deg);
+    position: relative;
+    transition: transform 0.12s ease, color 0.12s ease, background 0.12s ease;
+    box-shadow: inset 0 0 0 1px var(--navy);
+  }
+  .stamp-btn::before {
+    content: "";
+    position: absolute; inset: -6px -8px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='80'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.8' numOctaves='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.5'/></svg>");
+    mix-blend-mode: screen;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+  .stamp-btn:hover { transform: rotate(-1.5deg) translateY(-1px); }
+  .stamp-btn:active { transform: rotate(-1.5deg) translateY(1px); }
+  .stamp-btn.amber { border-color: var(--amber); color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+  .stamp-btn.ink { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .stamp-btn.filled { background: var(--navy); color: var(--paper); }
+  .stamp-btn.filled.amber { background: var(--amber); color: var(--paper); }
+
+  .ad .stamp-btn { align-self: flex-start; margin-top: auto; font-size: 14px; padding: 10px 16px; }
+
+  /* ---------- SIGNUP ---------- */
+  .signup {
+    margin-top: 36px;
+    border-top: 3px solid var(--ink);
+    border-bottom: 3px solid var(--ink);
+    padding: 36px 0 40px;
+    text-align: center;
+    position: relative;
+  }
+  .signup .eye {
+    font-family: var(--mono);
+    font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase;
+    color: var(--ink-fade);
+    margin-bottom: 8px;
+  }
+  .signup h2 {
+    font-size: clamp(40px, 6vw, 84px);
+    line-height: 0.95;
+    letter-spacing: -0.01em;
+  }
+  .signup h2 .italic { font-style: italic; color: var(--navy); }
+  .signup .deck {
+    font-family: var(--serif-display);
+    font-style: italic;
+    font-size: 18px;
+    color: var(--ink-soft);
+    margin: 10px auto 22px;
+    max-width: 560px;
+  }
+  .signup form {
+    display: inline-flex; align-items: stretch; gap: 0;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    max-width: 560px;
+    width: 90%;
+    transform: rotate(-0.3deg);
+  }
+  .signup input[type="email"] {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    letter-spacing: 0.02em;
+  }
+  .signup input[type="email"]::placeholder { color: var(--ink-fade); }
+  .signup .stamp-submit {
+    appearance: none; cursor: pointer;
+    border: 0;
+    border-left: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--serif-display);
+    font-weight: 900;
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    padding: 0 22px;
+    cursor: pointer;
+  }
+  .signup .stamp-submit:hover { background: var(--navy); }
+  .signup .small {
+    font-family: var(--mono);
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink-fade);
+    margin-top: 14px;
+  }
+  .signup .confirmation {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 14px 22px;
+    border: 2px solid var(--amber);
+    color: var(--amber);
+    transform: rotate(-1.5deg);
+    font-family: var(--serif-display);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 15px;
+  }
+
+  /* ---------- PULLQUOTE ---------- */
+  .pullquote {
+    margin: 36px auto 0;
+    padding: 18px 0;
+    text-align: center;
+    border-top: 1px solid var(--rule-soft);
+    border-bottom: 1px solid var(--rule-soft);
+    max-width: 880px;
+  }
+  .pullquote q {
+    font-family: var(--serif-display);
+    font-style: italic;
+    font-size: clamp(22px, 2.6vw, 32px);
+    line-height: 1.25;
+    quotes: "\201C" "\201D";
+  }
+  .pullquote .attrib {
+    font-family: var(--mono);
+    font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink-fade);
+    margin-top: 10px;
+  }
+
+  /* ---------- FOOTER ---------- */
+  footer.foot {
+    margin-top: 40px;
+    border-top: 3px double var(--ink);
+    padding-top: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 22px;
+    font-size: 12.5px;
+  }
+  footer.foot h4 {
+    font-family: var(--serif-body);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10.5px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--ink-fade);
+  }
+  footer.foot ul { list-style: none; margin: 0; padding: 0; }
+  footer.foot ul li { padding: 2px 0; }
+  footer.foot a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--rule-soft); }
+  footer.foot a:hover { color: var(--navy); border-bottom-color: var(--navy); }
+  footer.foot .colophon {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 14px;
+    margin-top: 8px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-fade);
+  }
+  footer.foot .mini-mast {
+    font-family: var(--serif-display);
+    font-weight: 900;
+    font-size: 20px;
+    color: var(--ink);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .row { display: flex; gap: 14px; align-items: center; }
+  .center { text-align: center; }
+  .mt-0 { margin-top: 0; }
+
+  ::selection { background: var(--amber); color: var(--paper); }
+
+  @media (max-width: 920px) {
+    .page { padding: 16px 18px 40px; }
+    .pitch { grid-template-columns: 1fr; }
+    .pitch .col-rule { display: none; }
+    .editions { grid-template-columns: 1fr; }
+    .edition + .edition { border-left: 0; border-top: 1px solid var(--ink); }
+    .classifieds .grid3 { grid-template-columns: 1fr; }
+    .classifieds .v-rule { display: none; }
+    .ad + .ad { border-top: 1px solid var(--ink); }
+    footer.foot { grid-template-columns: 1fr 1fr; }
+    .mascot-wrap { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel">
+/* ── tweaks-panel ─────────────────────────────────────────────────────────── */
+
+const __TWEAKS_STYLE = `
+  .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
+    max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+    transform:scale(var(--dc-inv-zoom,1));transform-origin:bottom right;
+    background:rgba(250,249,247,.78);color:#29261b;
+    -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+    border:.5px solid rgba(255,255,255,.6);border-radius:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 40px rgba(0,0,0,.18);
+    font:11.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+  .twk-hd{display:flex;align-items:center;justify-content:space-between;
+    padding:10px 8px 10px 14px;cursor:move;user-select:none}
+  .twk-hd b{font-size:12px;font-weight:600;letter-spacing:.01em}
+  .twk-x{appearance:none;border:0;background:transparent;color:rgba(41,38,27,.55);
+    width:22px;height:22px;border-radius:6px;cursor:default;font-size:13px;line-height:1}
+  .twk-x:hover{background:rgba(0,0,0,.06);color:#29261b}
+  .twk-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;
+    overflow-y:auto;overflow-x:hidden;min-height:0;
+    scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+  .twk-row{display:flex;flex-direction:column;gap:5px}
+  .twk-row-h{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .twk-lbl{display:flex;justify-content:space-between;align-items:baseline;color:rgba(41,38,27,.72)}
+  .twk-lbl>span:first-child{font-weight:500}
+  .twk-val{color:rgba(41,38,27,.5);font-variant-numeric:tabular-nums}
+  .twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:rgba(41,38,27,.45);padding:10px 0 0}
+  .twk-sect:first-child{padding-top:0}
+  .twk-field{appearance:none;box-sizing:border-box;width:100%;min-width:0;height:26px;padding:0 8px;
+    border:.5px solid rgba(0,0,0,.1);border-radius:7px;
+    background:rgba(255,255,255,.6);color:inherit;font:inherit;outline:none}
+  .twk-field:focus{border-color:rgba(0,0,0,.25);background:rgba(255,255,255,.85)}
+  .twk-slider{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:6px 0;
+    border-radius:999px;background:rgba(0,0,0,.12);outline:none}
+  .twk-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;background:#fff;
+    border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+  .twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
+    background:rgba(0,0,0,.06);user-select:none}
+  .twk-seg-thumb{position:absolute;top:2px;bottom:2px;border-radius:6px;
+    background:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(0,0,0,.12);
+    transition:left .15s cubic-bezier(.3,.7,.4,1),width .15s}
+  .twk-seg button{appearance:none;position:relative;z-index:1;flex:1;border:0;
+    background:transparent;color:inherit;font:inherit;font-weight:500;min-height:22px;
+    border-radius:6px;cursor:default;padding:4px 6px;line-height:1.2}
+  .twk-toggle{position:relative;width:32px;height:18px;border:0;border-radius:999px;
+    background:rgba(0,0,0,.15);transition:background .15s;cursor:default;padding:0}
+  .twk-toggle[data-on="1"]{background:#34c759}
+  .twk-toggle i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+  .twk-toggle[data-on="1"] i{transform:translateX(14px)}
+  .twk-chips{display:flex;gap:6px}
+  .twk-chip{position:relative;appearance:none;flex:1;min-width:0;height:46px;
+    padding:0;border:0;border-radius:6px;overflow:hidden;cursor:default;
+    box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06);
+    transition:transform .12s,box-shadow .12s}
+  .twk-chip:hover{transform:translateY(-1px);box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.12)}
+  .twk-chip[data-on="1"]{box-shadow:0 0 0 1.5px rgba(0,0,0,.85),0 2px 6px rgba(0,0,0,.15)}
+  .twk-chip>span{position:absolute;top:0;bottom:0;right:0;width:34%;
+    display:flex;flex-direction:column;box-shadow:-1px 0 0 rgba(0,0,0,.1)}
+  .twk-chip>span>i{flex:1;box-shadow:0 -1px 0 rgba(0,0,0,.1)}
+  .twk-chip svg{position:absolute;top:6px;left:6px;width:13px;height:13px;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+  .twk-btn{appearance:none;height:26px;padding:0 12px;border:0;border-radius:7px;
+    background:rgba(0,0,0,.78);color:#fff;font:inherit;font-weight:500;cursor:default}
+  .twk-btn.secondary{background:rgba(0,0,0,.06);color:inherit}
+`;
+
+function useTweaks(defaults) {
+  const [values, setValues] = React.useState(defaults);
+  const setTweak = React.useCallback((keyOrEdits, val) => {
+    const edits = typeof keyOrEdits === 'object' && keyOrEdits !== null
+      ? keyOrEdits : { [keyOrEdits]: val };
+    setValues((prev) => ({ ...prev, ...edits }));
+  }, []);
+  return [values, setTweak];
+}
+
+function TweaksPanel({ title = 'Tweaks', children }) {
+  const [open, setOpen] = React.useState(false);
+  const dragRef = React.useRef(null);
+  const offsetRef = React.useRef({ x: 16, y: 16 });
+  const PAD = 16;
+
+  const clampToViewport = React.useCallback(() => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    const maxRight = Math.max(PAD, window.innerWidth - w - PAD);
+    const maxBottom = Math.max(PAD, window.innerHeight - h - PAD);
+    offsetRef.current = {
+      x: Math.min(maxRight, Math.max(PAD, offsetRef.current.x)),
+      y: Math.min(maxBottom, Math.max(PAD, offsetRef.current.y)),
+    };
+    panel.style.right = offsetRef.current.x + 'px';
+    panel.style.bottom = offsetRef.current.y + 'px';
+  }, []);
+
+  React.useEffect(() => {
+    const onMsg = (e) => {
+      const t = e?.data?.type;
+      if (t === '__activate_edit_mode') setOpen(true);
+      else if (t === '__deactivate_edit_mode') setOpen(false);
+    };
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  const onDragStart = (e) => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const r = panel.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const startRight = window.innerWidth - r.right;
+    const startBottom = window.innerHeight - r.bottom;
+    const move = (ev) => {
+      offsetRef.current = { x: startRight - (ev.clientX - sx), y: startBottom - (ev.clientY - sy) };
+      clampToViewport();
+    };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  if (!open) return null;
+  return (
+    <>
+      <style>{__TWEAKS_STYLE}</style>
+      <div ref={dragRef} className="twk-panel"
+           style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+        <div className="twk-hd" onMouseDown={onDragStart}>
+          <b>{title}</b>
+          <button className="twk-x" onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => setOpen(false)}>✕</button>
+        </div>
+        <div className="twk-body">{children}</div>
+      </div>
+    </>
+  );
+}
+
+function TweakSection({ label, children }) {
+  return (<><div className="twk-sect">{label}</div>{children}</>);
+}
+
+function TweakRow({ label, value, children, inline = false }) {
+  return (
+    <div className={inline ? 'twk-row twk-row-h' : 'twk-row'}>
+      <div className="twk-lbl">
+        <span>{label}</span>
+        {value != null && <span className="twk-val">{value}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function TweakToggle({ label, value, onChange }) {
+  return (
+    <div className="twk-row twk-row-h">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+              onClick={() => onChange(!value)}><i /></button>
+    </div>
+  );
+}
+
+function TweakRadio({ label, value, options, onChange }) {
+  const trackRef = React.useRef(null);
+  const opts = options.map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
+  const idx = Math.max(0, opts.findIndex((o) => o.value === value));
+  const n = opts.length;
+  return (
+    <TweakRow label={label}>
+      <div ref={trackRef} role="radiogroup" className="twk-seg">
+        <div className="twk-seg-thumb"
+             style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`, width: `calc((100% - 4px) / ${n})` }} />
+        {opts.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
+                  onClick={() => onChange(o.value)}>{o.label}</button>
+        ))}
+      </div>
+    </TweakRow>
+  );
+}
+
+function __twkIsLight(hex) {
+  const h = String(hex).replace('#', '');
+  const x = h.length === 3 ? h.replace(/./g, (c) => c + c) : h.padEnd(6, '0');
+  const n = parseInt(x.slice(0, 6), 16);
+  if (Number.isNaN(n)) return true;
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return r * 299 + g * 587 + b * 114 > 148000;
+}
+
+const __TwkCheck = ({ light }) => (
+  <svg viewBox="0 0 14 14" aria-hidden="true">
+    <path d="M3 7.2 5.8 10 11 4.2" fill="none" strokeWidth="2.2"
+          strokeLinecap="round" strokeLinejoin="round"
+          stroke={light ? 'rgba(0,0,0,.78)' : '#fff'} />
+  </svg>
+);
+
+function TweakColor({ label, value, options, onChange }) {
+  if (!options || !options.length) {
+    return (
+      <div className="twk-row twk-row-h">
+        <div className="twk-lbl"><span>{label}</span></div>
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    );
+  }
+  const key = (o) => String(JSON.stringify(o)).toLowerCase();
+  const cur = key(value);
+  return (
+    <TweakRow label={label}>
+      <div className="twk-chips" role="radiogroup">
+        {options.map((o, i) => {
+          const colors = Array.isArray(o) ? o : [o];
+          const [hero, ...rest] = colors;
+          const sup = rest.slice(0, 4);
+          const on = key(o) === cur;
+          return (
+            <button key={i} type="button" className="twk-chip" role="radio"
+                    data-on={on ? '1' : '0'} style={{ background: hero }}
+                    onClick={() => onChange(o)}>
+              {sup.length > 0 && <span>{sup.map((c, j) => <i key={j} style={{ background: c }} />)}</span>}
+              {on && <__TwkCheck light={__twkIsLight(hero)} />}
+            </button>
+          );
+        })}
+      </div>
+    </TweakRow>
+  );
+}
+
+/* ── components ──────────────────────────────────────────────────────────── */
+
+function GullM({ style }) {
+  return (
+    <svg viewBox="0 0 100 40" style={style} aria-hidden="true">
+      <path d="M2 30 Q 18 4 32 26 Q 44 12 50 26 Q 56 12 68 26 Q 82 4 98 30"
+        fill="none" stroke="currentColor" strokeWidth="3.5"
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function GullStanding({ style }) {
+  return (
+    <svg viewBox="0 0 100 100" style={style} aria-hidden="true">
+      <ellipse cx="48" cy="58" rx="26" ry="16" fill="currentColor" />
+      <circle cx="72" cy="40" r="11" fill="currentColor" />
+      <path d="M82 38 L94 41 L82 44 Z" fill="#C8860A" />
+      <circle cx="74" cy="38" r="1.4" fill="#F5F0E8" />
+      <path d="M22 58 L8 64 L24 66 Z" fill="currentColor" />
+      <rect x="42" y="72" width="2" height="12" fill="#C8860A" />
+      <rect x="52" y="72" width="2" height="12" fill="#C8860A" />
+      <path d="M30 54 Q 48 46 66 56" fill="none" stroke="#F5F0E8" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function GullFlying({ style }) {
+  return (
+    <svg viewBox="0 0 100 60" style={style} aria-hidden="true">
+      <path d="M4 38 Q 24 6 46 32 Q 50 28 54 32 Q 76 6 96 38"
+        fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SectionHead({ kicker, title, byline }) {
+  return (
+    <div className="section-head">
+      <div className="kicker sc">{kicker}</div>
+      <h2>{title}</h2>
+      <div className="byline">{byline}</div>
+    </div>
+  );
+}
+
+function BoxScoreClipping() {
+  return (
+    <div className="clipping">
+      <div className="clip-head">
+        <span>Final · 9 inn.</span>
+        <span>Oracle Park · Att 41,302</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th> </th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+            <th>6</th><th>7</th><th>8</th><th>9</th>
+            <th style={{ paddingLeft: 8 }}>R</th><th>H</th><th>E</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>SF</td><td>0</td><td>2</td><td>0</td><td>1</td><td>0</td>
+            <td>3</td><td>0</td><td>1</td><td>0</td>
+            <td style={{ paddingLeft: 8, fontWeight: 700 }}>7</td><td>12</td><td>0</td>
+          </tr>
+          <tr>
+            <td>LAD</td><td>1</td><td>0</td><td>0</td><td>0</td><td>2</td>
+            <td>0</td><td>1</td><td>0</td><td>0</td>
+            <td style={{ paddingLeft: 8, fontWeight: 700 }}>4</td><td>8</td><td>1</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><td colSpan={13}>WP: Webb (8-3) — LP: Yamamoto (6-5) — HR: Chapman (14), Yastrzemski (9)</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+function MiniStandings() {
+  const rows = [
+    ["LAD", 42, 22, "—"],
+    ["SD",  38, 26, "4.0"],
+    ["SF",  37, 27, "5.0"],
+    ["ARI", 30, 33, "11.5"],
+    ["COL", 24, 40, "18.0"],
+  ];
+  return (
+    <div className="standings">
+      <div className="row head">
+        <div className="team">NL West</div>
+        <div className="num">W</div>
+        <div className="num">L</div>
+        <div className="num">GB</div>
+      </div>
+      {rows.map(([t, w, l, gb]) => (
+        <div className="row" key={t}>
+          <div className="team">{t}</div>
+          <div className="num">{w}</div>
+          <div className="num">{l}</div>
+          <div className="num">{gb}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NewsFooter() {
+  return (
+    <footer className="foot">
+      <div>
+        <h4>The Paper</h4>
+        <ul>
+          <li><a href="#">About Gullpen</a></li>
+          <li><a href="#">The Mascot</a></li>
+          <li><a href="#">Press Room</a></li>
+          <li><a href="#">Letters to the Editor</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Editions</h4>
+        <ul>
+          <li><a href="#">Newspaper Edition</a></li>
+          <li><a href="#">Digest Edition</a></li>
+          <li><a href="#">Sunday Special</a></li>
+          <li><a href="#">Archive (since '24)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <ul>
+          <li><a href="#">Manage Subscription</a></li>
+          <li><a href="#">Switch Edition</a></li>
+          <li><a href="#">Gift a Sub</a></li>
+          <li><a href="#">Cancel (we'll miss you)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Fine Print</h4>
+        <ul>
+          <li><a href="#">Terms</a></li>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Contact the Editor</a></li>
+          <li><a href="#">RSS Feed</a></li>
+        </ul>
+      </div>
+      <div className="colophon">
+        <span className="mini-mast">Gullpen</span>
+        <span>Vol. III · No. 142 · Set in Playfair &amp; Plex</span>
+        <span>© MMXXVI · Printed on the cloud</span>
+      </div>
+    </footer>
+  );
+}
+
+/* ── app ─────────────────────────────────────────────────────────────────── */
+
+const { useState, useEffect } = React;
+
+const TWEAK_DEFAULTS = {
+  mastheadVariant: "centered",
+  showMascot: true,
+  accentPalette: ["#1A3D6E", "#C8860A"],
+  ctaStyle: "outline",
+  dropcap: true,
+};
+
+function Masthead({ variant, showMascot }) {
+  return (
+    <header>
+      <div className="masthead-top">
+        <div className="left">
+          <span>Vol. III · No. 142</span>
+          <span>Morning Edition</span>
+        </div>
+        <div className="right">
+          <span>Fri. May 15, 2026</span>
+          <span>Free w/ subscription</span>
+        </div>
+      </div>
+      <hr className="rule" />
+      <hr className="rule-hair" style={{ marginTop: 2 }} />
+      <div className="masthead" style={{ textAlign: variant === "left" ? "left" : "center" }}>
+        <div className="vol">— Established 2024 · The Bird's-Eye Box Score —</div>
+        <h1>Gullpen</h1>
+        <div className="tagline">"Daily box scores. Every morning. In your inbox."</div>
+        <div className="datestamp sc">
+          <span>162 Games</span>
+          <span className="dot"></span>
+          <span>30 Teams</span>
+          <span className="dot"></span>
+          <span>One Bird</span>
+        </div>
+        {showMascot && (
+          <div className="mascot-wrap">
+            <div className="frame">
+              <div className="pic" style={{ color: "var(--ink)" }}><GullStanding /></div>
+            </div>
+            <div className="caption">Our Beat Writer</div>
+          </div>
+        )}
+        {showMascot && (
+          <div className="mascot-wrap left">
+            <div className="frame">
+              <div className="pic" style={{ color: "var(--ink)" }}>
+                <GullFlying style={{ width: "75%", height: "55%" }} />
+              </div>
+            </div>
+            <div className="caption">Filed by Wire</div>
+          </div>
+        )}
+      </div>
+      <hr className="rule-thick" />
+      <div style={{
+        display: "flex", justifyContent: "space-between", padding: "4px 2px",
+        fontFamily: "var(--mono)", fontSize: 10, letterSpacing: "0.16em", textTransform: "uppercase",
+        color: "var(--ink-fade)"
+      }}>
+        <span>Section A · Pg 1</span>
+        <span>★ ★ ★ ★ ★ ★ ★</span>
+        <span>Delivered by 7:00 AM PT</span>
+      </div>
+    </header>
+  );
+}
+
+function Pitch({ dropcap }) {
+  return (
+    <section>
+      <SectionHead
+        kicker="From the Editor's Desk"
+        title="The Pitch"
+        byline={<>By <em>The Gull</em><br/>Staff Columnist</>}
+      />
+      <hr className="rule-double" style={{ marginBottom: 16 }} />
+      <div className="pitch">
+        <div className="col">
+          <h3>A box score, every morning, before your coffee gets cold.</h3>
+          <div className="deck">No bloated recaps. No autoplay video. Just the numbers that mattered, set in type the way Cap Anson would've read them.</div>
+          <p className={dropcap ? "dropcap" : ""}>
+            <strong>Gullpen</strong> is a daily email of every Major League box score from the night before — typeset like a real sports page, delivered before first light. We pull from official feeds, write up the headliners, and put a bird on it.
+          </p>
+          <p>Every line score. Every pitcher's line. Every standings shuffle in the NL West. If you grew up unfolding the Chronicle to find out who won at 1 AM in Miami, this is for you.</p>
+          <p>If you didn't — well, you should have.</p>
+        </div>
+        <div className="col-rule" aria-hidden="true"></div>
+        <div className="col">
+          <h3>Built by fans who keep score in pencil.</h3>
+          <div className="deck">A working clipping from yesterday's edition, lifted whole.</div>
+          <BoxScoreClipping />
+          <p style={{ fontSize: 13, color: "var(--ink-soft)" }}>
+            We compile the scores the way your grandfather did — with a pencil and a stub of a cigar, except now it's a server in Oregon and a cold brew. Every game gets a line. Every line gets read.
+          </p>
+        </div>
+        <div className="col-rule" aria-hidden="true"></div>
+        <div className="col">
+          <h3>For the watchers who can't watch.</h3>
+          <div className="deck">East-coast finals end at 1 AM. Day games start while you're in meetings.</div>
+          <p>You can't watch them all. We know — we tried. Gullpen is the morning paper for the modern fan: a single email, every day, that catches you up in under five minutes.</p>
+          <ul style={{ margin: "10px 0 0", padding: 0, listStyle: "none", borderTop: "1px solid var(--rule-soft)" }}>
+            {[
+              ["07:00", "Delivered to your inbox"],
+              ["7 min", "Average read time"],
+              ["≈ 15", "Games covered nightly"],
+              ["$0",   "To start"],
+            ].map(([k, v]) => (
+              <li key={k} style={{
+                display: "grid", gridTemplateColumns: "70px 1fr",
+                padding: "6px 0", borderBottom: "1px solid var(--rule-soft)",
+                fontFamily: "var(--mono)", fontSize: 12, letterSpacing: "0.04em"
+              }}>
+                <span style={{ fontWeight: 700, color: "var(--navy)" }}>{k}</span>
+                <span style={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>{v}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Editions() {
+  return (
+    <section>
+      <SectionHead
+        kicker="Choose your read"
+        title="Two Editions, One Sport."
+        byline={<>Same scores. Different telling.<br/>Switch any time.</>}
+      />
+      <div className="editions">
+        <article className="edition">
+          <div className="ed-num">
+            <span>Edition № 01</span><span>Section A</span>
+          </div>
+          <h3>The Newspaper.</h3>
+          <div className="ed-deck">
+            All thirty box scores. Standings, pitching probables, transactions. Set in tight columns like the back page you remember.
+          </div>
+          <div className="preview">
+            <div style={{
+              fontFamily: "var(--mono)", fontSize: 10, letterSpacing: "0.18em",
+              textTransform: "uppercase", color: "var(--ink-fade)",
+              borderBottom: "1px solid var(--ink)", paddingBottom: 4, marginBottom: 8,
+              display: "flex", justifyContent: "space-between"
+            }}>
+              <span>Standings · NL West</span>
+              <span>Updated 11:42 PM PT</span>
+            </div>
+            <MiniStandings />
+            <div style={{ marginTop: 10, fontFamily: "var(--mono)", fontSize: 10, color: "var(--ink-fade)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+              + 14 more box scores, every division, daily.
+            </div>
+          </div>
+          <ul className="feats">
+            <li><span className="marker">01</span><span>Full line scores, all 15 games</span></li>
+            <li><span className="marker">02</span><span>Standings by division &amp; wild card</span></li>
+            <li><span className="marker">03</span><span>Pitching probables for tonight</span></li>
+            <li><span className="marker">04</span><span>Transactions &amp; injury wire</span></li>
+          </ul>
+        </article>
+        <article className="edition">
+          <div className="ed-num">
+            <span>Edition № 02</span><span>Section B</span>
+          </div>
+          <h3>The Digest.</h3>
+          <div className="ed-deck">
+            One bird, one column. A narrative recap of the night in baseball with opinions, jokes, and the occasional grudge.
+          </div>
+          <div className="preview digest-preview">
+            <h4>Webb cooks in L.A. as Giants take series, 7–4.</h4>
+            <div className="deck">Yastrzemski's two-run shot in the 6th broke a tie the Dodgers had been guarding like a sandwich.</div>
+            <p>
+              <strong>LOS ANGELES —</strong> Logan Webb is many things — sinker artist, North Bay product, possessor of the calmest face in any dugout — but on Tuesday night he was, mostly, just <em>better than them.</em> Seven innings, three runs, eight strikeouts, and a stare that suggested he'd done his taxes early.
+            </p>
+            <p style={{ color: "var(--ink-fade)" }}>…continued on Page B-2.</p>
+            <div className="byline">— Filed by The Gull · 11:48 PM PT</div>
+          </div>
+          <ul className="feats">
+            <li><span className="marker">01</span><span>Game-of-the-night writeup, 600 words</span></li>
+            <li><span className="marker">02</span><span>Three sentence recap, every other game</span></li>
+            <li><span className="marker">03</span><span>"The Bird's Take" opinion column</span></li>
+            <li><span className="marker">04</span><span>Plus the full box scores below the fold</span></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function Pricing({ ctaStyle, onSelect, selectedTier }) {
+  const tiers = [
+    {
+      name: "Free",
+      tag: "Bleacher Seats",
+      price: "$0",
+      per: "/ Forever",
+      pick: null,
+      cta: "Sign me up",
+      feats: [
+        { t: "Daily box scores, 15 min digest" },
+        { t: "Standings &amp; probables" },
+        { t: "One ad per edition" },
+        { t: "Long-form Digest column", muted: true },
+        { t: "Archive access", muted: true },
+      ],
+    },
+    {
+      name: "Fan",
+      tag: "Field Level · Most Popular",
+      price: "$5",
+      per: "/ Month",
+      pick: "Editor's Pick",
+      pickColor: "amber",
+      cta: "Subscribe — $5/mo",
+      feats: [
+        { t: "Everything in Free" },
+        { t: "Full Digest column, daily" },
+        { t: "Ad-free. No house ads, no nothing." },
+        { t: "Archive back to Opening Day 2024" },
+        { t: "Reply-to-the-bird (yes, really)" },
+      ],
+    },
+    {
+      name: "Superfan",
+      tag: "Press Box",
+      price: "$7",
+      per: "/ Month",
+      pick: "For the diehards",
+      pickColor: "navy",
+      cta: "Subscribe — $7/mo",
+      feats: [
+        { t: "Everything in Fan" },
+        { t: "Sunday Special — 1800-word column" },
+        { t: "Pitch-by-pitch for your team" },
+        { t: "Postseason Daily during October" },
+        { t: "Annual print zine, mailed in March" },
+      ],
+    },
+  ];
+
+  return (
+    <section>
+      <SectionHead
+        kicker="Subscription Notices"
+        title="Choose Your Rate."
+        byline={<>Cancel any morning.<br/>Switch tiers free.</>}
+      />
+      <div className="classifieds">
+        <div className="classified-head">
+          <span>★ Classifieds — Subscriptions</span>
+          <span>Sec. C · Pg 4</span>
+        </div>
+        <div className="grid3">
+          {tiers.map((tier, i) => (
+            <React.Fragment key={tier.name}>
+              {i > 0 && <div className="v-rule" />}
+              <div className="ad" style={{
+                background: selectedTier === tier.name ? "var(--paper-stain)" : "transparent"
+              }}>
+                {tier.pick && (
+                  <span className={`pick ${tier.pickColor}`}>{tier.pick}</span>
+                )}
+                <div className="tier-tag">{tier.tag}</div>
+                <div className="tier-name">The {tier.name}.</div>
+                <div className="price-block">
+                  <span className="price">{tier.price}</span>
+                  <span className="per">{tier.per}</span>
+                </div>
+                <ul>
+                  {tier.feats.map((f, j) => (
+                    <li key={j} className={f.muted ? "muted" : ""}
+                        dangerouslySetInnerHTML={{ __html: f.t }} />
+                  ))}
+                </ul>
+                <button
+                  className={`stamp-btn ${tier.pickColor === "amber" ? "amber" : "ink"}${ctaStyle === "filled" ? (tier.pickColor === "amber" ? " filled amber" : " filled") : ""}`}
+                  onClick={() => onSelect(tier.name)}
+                >
+                  {selectedTier === tier.name ? "✓ Selected" : tier.cta}
+                </button>
+              </div>
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Pullquote() {
+  return (
+    <div className="pullquote">
+      <q>It reads like the back page of the Chronicle, except the Chronicle didn't have a seagull writing it.</q>
+      <div className="attrib">— A. Marquez, subscriber since opening day</div>
+    </div>
+  );
+}
+
+function Signup({ ctaStyle }) {
+  const [email, setEmail] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = (e) => {
+    e.preventDefault();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    if (!ok) { setError("That doesn't look like an email, friend."); return; }
+    setError("");
+    setSubmitted(true);
+  };
+
+  return (
+    <section className="signup">
+      <div className="eye">★ ★ ★ &nbsp; Subscribe Free &nbsp; ★ ★ ★</div>
+      <h2>Tomorrow's <span className="italic">box scores</span>,<br/>delivered by the bird.</h2>
+      <div className="deck">
+        Drop your email. We'll start with the free Bleacher Seats edition tonight. Upgrade whenever — or never.
+      </div>
+      {!submitted ? (
+        <>
+          <form onSubmit={submit}>
+            <input type="email" required placeholder="you@ballpark.com"
+              value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}
+              aria-label="Your email" />
+            <button type="submit" className="stamp-submit">Subscribe Free →</button>
+          </form>
+          <div className="small">
+            {error
+              ? <span style={{ color: "var(--amber)" }}>{error}</span>
+              : <>No spam. No autoplay. No tracking pixels. Unsubscribe in one click.</>}
+          </div>
+        </>
+      ) : (
+        <div>
+          <div className="confirmation">★ Subscribed — see you at 7 AM ★</div>
+          <div className="small" style={{ marginTop: 14 }}>
+            Confirmation mailed to <strong style={{ color: "var(--ink)" }}>{email}</strong>. First edition arrives tomorrow.
+          </div>
+          <button onClick={() => { setSubmitted(false); setEmail(""); }}
+            style={{ marginTop: 10, background: "transparent", border: 0, cursor: "pointer",
+              fontFamily: "var(--mono)", fontSize: 11, letterSpacing: "0.14em",
+              textTransform: "uppercase", color: "var(--ink-fade)", textDecoration: "underline" }}>
+            Use a different address
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [selectedTier, setSelectedTier] = useState("Fan");
+
+  useEffect(() => {
+    const p = Array.isArray(t.accentPalette) ? t.accentPalette : ["#1A3D6E", "#C8860A"];
+    document.documentElement.style.setProperty("--navy", p[0] || "#1A3D6E");
+    document.documentElement.style.setProperty("--amber", p[1] || "#C8860A");
+  }, [t.accentPalette]);
+
+  return (
+    <div className="page">
+      <Masthead variant={t.mastheadVariant} showMascot={t.showMascot} />
+      <Pitch dropcap={t.dropcap} />
+      <Editions />
+      <Pullquote />
+      <Pricing ctaStyle={t.ctaStyle} onSelect={setSelectedTier} selectedTier={selectedTier} />
+      <Signup ctaStyle={t.ctaStyle} />
+      <NewsFooter />
+      <TweaksPanel title="Tweaks">
+        <TweakSection label="Masthead">
+          <TweakToggle label="Show mascot frames" value={t.showMascot}
+            onChange={(v) => setTweak("showMascot", v)} />
+          <TweakRadio label="Layout" value={t.mastheadVariant}
+            options={[{ value: "centered", label: "Centered" }, { value: "left", label: "Left-rag" }]}
+            onChange={(v) => setTweak("mastheadVariant", v)} />
+        </TweakSection>
+        <TweakSection label="Typography">
+          <TweakToggle label="Drop-cap lead" value={t.dropcap}
+            onChange={(v) => setTweak("dropcap", v)} />
+        </TweakSection>
+        <TweakSection label="Accents">
+          <TweakColor label="Color program" value={t.accentPalette}
+            options={[
+              ["#1A3D6E","#C8860A"],
+              ["#7A1F1F","#1A1A1A"],
+              ["#0F4D3A","#C8860A"],
+              ["#1A1A1A","#6a5f4e"],
+            ]}
+            onChange={(v) => setTweak("accentPalette", v)} />
+          <TweakRadio label="CTA style" value={t.ctaStyle}
+            options={[{ value: "outline", label: "Outline" }, { value: "filled", label: "Filled" }]}
+            onChange={(v) => setTweak("ctaStyle", v)} />
+        </TweakSection>
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("app")).render(<App />);
+</script>
+</body>
+</html>
